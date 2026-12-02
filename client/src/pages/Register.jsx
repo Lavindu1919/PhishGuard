@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, User } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { authErrorMessage } from "../services/auth";
 
 export default function Register() {
     const { user, register } = useAuth();
@@ -23,10 +24,11 @@ export default function Register() {
         setSubmitting(true);
 
         try {
-            await register(form.name, form.email, form.password);
-            navigate("/dashboard");
+            const signedIn = await register(form.name, form.email, form.password);
+            if (signedIn) navigate("/dashboard", { replace: true });
+            else navigate("/login", { replace: true, state: { confirmEmail: true } });
         } catch (err) {
-            setError(err.response?.data?.message || "Something went wrong");
+            setError(authErrorMessage(err, "register"));
         } finally {
             setSubmitting(false);
         }

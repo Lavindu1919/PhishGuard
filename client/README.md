@@ -12,3 +12,11 @@ the server at `http://localhost:5000`.
 
 The API requires `MONGO_URI` and `JWT_SECRET` in the server environment. Set
 `PORT` and `CLIENT_URL` there as needed.
+
+## Netlify deployment
+
+The hosted client uses Netlify Identity for registration and sign-in. New users
+confirm their email before signing in. The dashboard and scanner use the hosted
+API, and scan history is stored in Netlify Database under the signed-in account.
+The local Express/MongoDB setup remains separate; its accounts, scans, and admin
+tools are not shared with the hosted site.

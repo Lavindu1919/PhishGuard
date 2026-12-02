@@ -4,9 +4,10 @@ import { HashRouter } from "react-router-dom";
 
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { confirmation } from "./services/auth";
 import "./index.css";
 
-createRoot(document.getElementById("root")).render(
+const render = () => createRoot(document.getElementById("root")).render(
     <StrictMode>
         <HashRouter>
             <AuthProvider>
@@ -15,3 +16,6 @@ createRoot(document.getElementById("root")).render(
         </HashRouter>
     </StrictMode>
 );
+
+if (confirmation) confirmation.then(render);
+else render();

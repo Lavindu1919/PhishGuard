@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { authErrorMessage } from "../services/auth";
 
 export default function Login() {
-    const { user, login } = useAuth();
+    const { user, login, sessionError } = useAuth();
     const navigate = useNavigate();
+    const { state } = useLocation();
 
     const [form, setForm] = useState({ email: "", password: "" });
     const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +28,7 @@ export default function Login() {
             await login(form.email, form.password);
             navigate("/dashboard");
         } catch (err) {
-            setError(err.response?.data?.message || "Something went wrong");
+            setError(authErrorMessage(err, "login"));
         } finally {
             setSubmitting(false);
         }
@@ -56,10 +58,14 @@ export default function Login() {
                         </p>
                     </div>
 
-                    {error && (
+                    {state?.confirmEmail && !error && !sessionError && (
+                        <p className="muted small" role="status">Check your inbox for a confirmation link before signing in.</p>
+                    )}
+
+                    {(error || sessionError) && (
                         <p className="error" role="alert">
                             <AlertCircle size={16} style={{ flexShrink: 0 }} />
-                            <span>{error}</span>
+                            <span>{error || sessionError}</span>
                         </p>
                     )}
 

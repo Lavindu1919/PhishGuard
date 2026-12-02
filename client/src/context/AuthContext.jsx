@@ -1,37 +1,46 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import api from "../services/api";
+import { createAccount, restoreSession, signIn, signOut } from "../services/auth";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [sessionError, setSessionError] = useState("");
 
-    // On first load, ask the server who we are (the cookie decides)
     useEffect(() => {
-        api.get("/auth/me")
-            .then((res) => setUser(res.data.user))
-            .catch(() => setUser(null))
-            .finally(() => setLoading(false));
+        let active = true;
+        restoreSession()
+            .then(({ user, error }) => {
+                if (!active) return;
+                setUser(user);
+                if (error) setSessionError(error);
+            })
+            .catch(() => { if (active) setUser(null); })
+            .finally(() => { if (active) setLoading(false); });
+        return () => { active = false; };
     }, []);
 
     const login = async (email, password) => {
-        const res = await api.post("/auth/login", { email, password });
-        setUser(res.data.user);
+        setSessionError("");
+        const account = await signIn(email, password);
+        if (!account) throw new Error("Sign-in returned no account");
+        setUser(account);
     };
 
     const register = async (name, email, password) => {
-        const res = await api.post("/auth/register", { name, email, password });
-        setUser(res.data.user);
+        const account = await createAccount(name, email, password);
+        if (account) setUser(account);
+        return Boolean(account);
     };
 
     const logout = async () => {
-        await api.post("/auth/logout");
+        await signOut();
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider value={{ user, loading, sessionError, login, register, logout }}>
             {children}
         </AuthContext.Provider>
     );
