@@ -11,6 +11,7 @@ import scanRoutes from "./routes/scanRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { validateEnv } from "./utils/env.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 import path from "node:path";
 import fs from "node:fs";
@@ -76,6 +77,8 @@ app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/scans", scanRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/", (req, res) => {
     res.json({ message: "Welcome to PhishGuard API", status: "Running" });

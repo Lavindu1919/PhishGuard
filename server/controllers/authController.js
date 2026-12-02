@@ -76,7 +76,8 @@ export const registerUser = async (req, res) => {
             user: {
                 id: user._id,
                 name: user.name,
-                email: user.email
+                email: user.email,
+                role: user.role
             }
         });
 
@@ -133,7 +134,8 @@ export const loginUser = async (req, res) => {
             user: {
                 id: user._id,
                 name: user.name,
-                email: user.email
+                email: user.email,
+                role: user.role
             }
         });
 
@@ -161,7 +163,8 @@ export const getCurrentUser = async (req, res) => {
         user: {
             id: req.user._id,
             name: req.user.name,
-            email: req.user.email
+            email: req.user.email,
+            role: req.user.role
         }
     });
 };
