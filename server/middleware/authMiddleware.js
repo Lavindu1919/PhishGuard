@@ -16,10 +16,9 @@ const protect = async (req, res, next) => {
         }
 
         // Verify JWT token
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+            algorithms: ["HS256"]
+        });
 
         // Find the user associated with the token
         const user = await User.findById(decoded.userId);

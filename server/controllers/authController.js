@@ -1,14 +1,17 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-
+import { cookieOptions, clearCookieOptions } from "../utils/cookies.js";
 import User from "../models/User.js";
 
 // Validate registration data
 const registerSchema = z.object({
     name: z.string().trim().min(2).max(50),
     email: z.string().trim().email().max(254),
-    password: z.string().min(8).max(72)
+    password: z
+        .string()
+        .min(8)
+        .refine((p) => Buffer.byteLength(p) <= 72, "Password is too long")
 });
 
 // Validate login data
@@ -16,15 +19,6 @@ const loginSchema = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(1).max(72)
 });
-
-// Cookie configuration
-const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: "/"
-};
 
 // Generate JWT and store it in a cookie
 const sendToken = (userId, res) => {
@@ -101,6 +95,9 @@ export const registerUser = async (req, res) => {
     }
 };
 
+// Compared against when the email doesn't exist, so timing looks the same
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
+
 // Login an existing user
 export const loginUser = async (req, res) => {
     try {
@@ -117,19 +114,12 @@ export const loginUser = async (req, res) => {
         // Find user and include the password field
         const user = await User.findOne({ email }).select("+password");
 
-        if (!user) {
-            return res.status(401).json({
-                message: "Invalid email or password"
-            });
-        }
-
-        // Compare entered password with hashed password
         const isPasswordCorrect = await bcrypt.compare(
             password,
-            user.password
+            user ? user.password : DUMMY_HASH
         );
 
-        if (!isPasswordCorrect) {
+        if (!user || !isPasswordCorrect) {
             return res.status(401).json({
                 message: "Invalid email or password"
             });
@@ -158,12 +148,7 @@ export const loginUser = async (req, res) => {
 
 // Logout user
 export const logoutUser = (req, res) => {
-    res.clearCookie("phishguard_token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/"
-    });
+    res.clearCookie("phishguard_token", clearCookieOptions);
 
     return res.status(200).json({
         message: "Logout successful"
