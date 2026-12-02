@@ -12,6 +12,9 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { validateEnv } from "./utils/env.js";
 
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 validateEnv();
 
 const app = express();
@@ -22,20 +25,38 @@ if (process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
 }
 
-app.use(helmet());
-
-app.use(cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
-    credentials: true
+// Helmet defaults, except "upgrade-insecure-requests" is turned off locally
+// (it breaks http://localhost in some browsers). It stays on in production.
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            "upgrade-insecure-requests":
+                process.env.NODE_ENV === "production" ? [] : null
+        }
+    }
 }));
 
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 
 // Health check for the hosting platform (before the rate limiter)
-app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+app.get("/api", (req, res) => {
+    res.json({ message: "Welcome to PhishGuard API", status: "Running" });
 });
+
+// Serve the built React app (exists only after `npm run build` in client/)
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.join(__dirname, "..", "client", "dist");
+
+if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+
+    // Any other GET (e.g. /dashboard on refresh) gets index.html so React Router can handle it
+    app.use((req, res, next) => {
+        if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+        res.sendFile(path.join(clientDist, "index.html"));
+    });
+}
 
 // General limit; auth and scan routes have stricter ones of their own
 const apiLimiter = rateLimit({
