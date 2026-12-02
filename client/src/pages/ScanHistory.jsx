@@ -11,11 +11,22 @@ export default function ScanHistory() {
     const [error, setError] = useState("");
     const [refresh, setRefresh] = useState(0);
 
+    // What the user is typing vs. what is actually applied
+    const [searchInput, setSearchInput] = useState("");
+    const [levelInput, setLevelInput] = useState("");
+    const [filters, setFilters] = useState({ search: "", riskLevel: "" });
+
+    const filtersActive = filters.search || filters.riskLevel;
+
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
 
-        api.get("/scans", { params: { page, limit: 10 } })
+        const params = { page, limit: 10 };
+        if (filters.search) params.search = filters.search;
+        if (filters.riskLevel) params.riskLevel = filters.riskLevel;
+
+        api.get("/scans", { params })
             .then((res) => {
                 if (!cancelled) {
                     setData(res.data);
@@ -32,7 +43,20 @@ export default function ScanHistory() {
             });
 
         return () => { cancelled = true; };
-    }, [page, refresh]);
+    }, [page, refresh, filters]);
+
+    const applyFilters = (e) => {
+        e.preventDefault();
+        setPage(1);
+        setFilters({ search: searchInput.trim(), riskLevel: levelInput });
+    };
+
+    const clearFilters = () => {
+        setSearchInput("");
+        setLevelInput("");
+        setPage(1);
+        setFilters({ search: "", riskLevel: "" });
+    };
 
     const handleDelete = async (id) => {
         if (!window.confirm("Delete this scan?")) return;
@@ -40,7 +64,6 @@ export default function ScanHistory() {
         try {
             await api.delete(`/scans/${id}`);
 
-            // If we deleted the last item on this page, go back one page
             if (data.scans.length === 1 && page > 1) setPage(page - 1);
             else setRefresh((n) => n + 1);
         } catch (err) {
@@ -51,14 +74,44 @@ export default function ScanHistory() {
     return (
         <div className="card">
             <h2>Scan History</h2>
-            <p className="muted">{data.total} scan(s) total</p>
+
+            <form className="filter-bar" onSubmit={applyFilters}>
+                <input
+                    type="text"
+                    placeholder="Search URLs..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    maxLength={100}
+                />
+                <select value={levelInput} onChange={(e) => setLevelInput(e.target.value)}>
+                    <option value="">All levels</option>
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="CRITICAL">Critical</option>
+                </select>
+                <button type="submit">Apply</button>
+                {filtersActive && (
+                    <button type="button" className="secondary" onClick={clearFilters}>
+                        Clear
+                    </button>
+                )}
+            </form>
+
+            <p className="muted">
+                {data.total} scan(s) {filtersActive ? "match your filters" : "total"}
+            </p>
 
             {error && <p className="error">{error}</p>}
             {loading && <p className="muted">Loading...</p>}
 
             {!loading && data.scans.length === 0 && !error && (
                 <p className="muted">
-                    No scans yet. <Link to="/scanner">Scan your first URL</Link>.
+                    {filtersActive ? (
+                        "No scans match your filters."
+                    ) : (
+                        <>No scans yet. <Link to="/scanner">Scan your first URL</Link>.</>
+                    )}
                 </p>
             )}
 

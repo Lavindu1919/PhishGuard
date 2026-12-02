@@ -28,6 +28,20 @@ const indicatorSchema = new mongoose.Schema(
         _id: false
     }
 );
+const reputationSchema = new mongoose.Schema(
+    {
+        source: { type: String, required: true },
+        status: {
+            type: String,
+            required: true,
+            enum: ["CLEAN", "FLAGGED", "UNAVAILABLE"]
+        },
+        threats: { type: [String], default: [] },
+        reason: { type: String },
+        checkedAt: { type: Date, required: true }
+    },
+    { _id: false }
+);
 
 const scanSchema = new mongoose.Schema(
     {
@@ -70,6 +84,10 @@ const scanSchema = new mongoose.Schema(
         indicators: {
             type: [indicatorSchema],
             default: []
+        },
+                reputation: {
+            type: reputationSchema,
+            default: undefined
         }
     },
     {

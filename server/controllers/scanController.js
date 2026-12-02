@@ -5,6 +5,12 @@ import Scan from "../models/Scan.js";
 import { validateUrl } from "../utils/urlValidator.js";
 import { analyzeUrl } from "../services/urlAnalyzer.js";
 import { calculateRisk } from "../services/riskScoring.js";
+import { checkReputation } from "../services/reputationService.js";
+
+const LEVELS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+
+// Escape characters that have special meaning in a regular expression
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const scanSchema = z.object({
     url: z.string().trim().min(1).max(2048)
@@ -26,7 +32,15 @@ export const createScan = async (req, res) => {
         }
 
         const { domain, indicators } = analyzeUrl(check.url);
-        const { riskScore, riskLevel } = calculateRisk(indicators);
+        let { riskScore, riskLevel } = calculateRisk(indicators);
+
+        const reputation = await checkReputation(check.url.href);
+
+        // A match on Google's lists overrides the heuristic level
+        if (reputation.status === "FLAGGED") {
+            riskScore = Math.max(riskScore, 70);
+            riskLevel = "CRITICAL";
+        }
 
         const scan = await Scan.create({
             userId: req.user._id,
@@ -34,7 +48,8 @@ export const createScan = async (req, res) => {
             domain,
             riskScore,
             riskLevel,
-            indicators
+            indicators,
+            reputation
         });
 
         return res.status(201).json({ scan });
@@ -44,13 +59,25 @@ export const createScan = async (req, res) => {
     }
 };
 
-// GET /api/scans?page=1&limit=10
+// GET /api/scans?page=1&limit=10&search=&riskLevel=
 export const getScans = async (req, res) => {
     try {
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
         const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
 
         const filter = { userId: req.user._id };
+
+        const search =
+            typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+        const level =
+            typeof req.query.riskLevel === "string" ? req.query.riskLevel.toUpperCase() : "";
+
+        if (search) {
+            filter.url = { $regex: escapeRegex(search), $options: "i" };
+        }
+        if (LEVELS.includes(level)) {
+            filter.riskLevel = level;
+        }
 
         const [scans, total] = await Promise.all([
             Scan.find(filter)
