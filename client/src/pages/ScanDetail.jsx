@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import api from "../services/api";
 import ScanResult from "../components/scanner/ScanResult";
+import { DetailSkeleton } from "../components/common/Skeleton";
 
 export default function ScanDetail() {
     const { id } = useParams();
@@ -18,9 +20,22 @@ export default function ScanDetail() {
 
     return (
         <div className="stack">
-            <Link to="/history">← Back to history</Link>
-            {error && <p className="error">{error}</p>}
-            {!scan && !error && <p className="muted">Loading...</p>}
+            <div>
+                <Link
+                    to="/history"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.9rem" }}
+                >
+                    <ArrowLeft size={16} />
+                    <span>Back to history</span>
+                </Link>
+            </div>
+            {error && (
+                <p className="error" role="alert">
+                    <AlertCircle size={16} />
+                    <span>{error}</span>
+                </p>
+            )}
+            {!scan && !error && <DetailSkeleton />}
             {scan && <ScanResult scan={scan} />}
         </div>
     );

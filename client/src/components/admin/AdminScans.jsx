@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import {
+    AlertCircle,
+    ChevronLeft,
+    ChevronRight,
+    Radar,
+    Search,
+    Trash2
+} from "lucide-react";
 
 import api from "../../services/api";
 import RiskBadge from "../common/RiskBadge";
+import ConfirmModal from "../common/ConfirmModal";
+import { TableSkeleton } from "../common/Skeleton";
 
 const REPUTATION_LABELS = {
     CLEAN: "Clean",
@@ -21,11 +30,13 @@ export default function AdminScans() {
     const [levelInput, setLevelInput] = useState("");
     const [filters, setFilters] = useState({ search: "", riskLevel: "" });
 
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+
     const filtersActive = filters.search || filters.riskLevel;
 
     useEffect(() => {
         let cancelled = false;
-        setLoading(true);
 
         const params = { page, limit: 10 };
         if (filters.search) params.search = filters.search;
@@ -47,11 +58,14 @@ export default function AdminScans() {
                 if (!cancelled) setLoading(false);
             });
 
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [page, filters, refresh]);
 
     const applyFilters = (e) => {
         e.preventDefault();
+        setLoading(true);
         setPage(1);
         setFilters({ search: searchInput.trim(), riskLevel: levelInput });
     };
@@ -59,36 +73,63 @@ export default function AdminScans() {
     const clearFilters = () => {
         setSearchInput("");
         setLevelInput("");
+        setLoading(true);
         setPage(1);
         setFilters({ search: "", riskLevel: "" });
     };
 
-    const removeScan = async (scan) => {
-        if (!window.confirm("Delete this scan?")) return;
+    const handlePageChange = (nextPage) => {
+        setLoading(true);
+        setPage(nextPage);
+    };
+
+    const confirmRemoveScan = async () => {
+        if (!deleteTarget) return;
+        setDeleting(true);
 
         try {
-            await api.delete(`/admin/scans/${scan.id}`);
+            await api.delete(`/admin/scans/${deleteTarget.id}`);
+            setDeleteTarget(null);
+            setLoading(true);
 
             if (data.scans.length === 1 && page > 1) setPage(page - 1);
             else setRefresh((n) => n + 1);
         } catch (err) {
             setError(err.response?.data?.message || "Could not delete scan");
+        } finally {
+            setDeleting(false);
         }
     };
 
     return (
         <div className="card">
-            <h3>All scans</h3>
+            <div className="card-head" style={{ marginBottom: 12 }}>
+                <h3 className="card-title">
+                    <Radar size={17} style={{ color: "var(--accent-bright)" }} />
+                    All scans
+                </h3>
+                <span className="muted small">
+                    {data.total} scan(s) {filtersActive ? "match your filters" : "total"}
+                </span>
+            </div>
 
-            <form className="filter-bar" onSubmit={applyFilters}>
-                <input
-                    type="text"
-                    placeholder="Search URL or domain..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    maxLength={100}
-                />
-                <select value={levelInput} onChange={(e) => setLevelInput(e.target.value)}>
+            <form className="filter-bar" onSubmit={applyFilters} style={{ marginTop: 0 }}>
+                <div className="input-icon-wrap">
+                    <Search size={16} className="input-leading" />
+                    <input
+                        type="text"
+                        placeholder="Search URL or domain..."
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        maxLength={100}
+                        aria-label="Search URL or domain"
+                    />
+                </div>
+                <select
+                    value={levelInput}
+                    onChange={(e) => setLevelInput(e.target.value)}
+                    aria-label="Filter by risk level"
+                >
                     <option value="">All levels</option>
                     <option value="LOW">Low</option>
                     <option value="MEDIUM">Medium</option>
@@ -103,18 +144,24 @@ export default function AdminScans() {
                 )}
             </form>
 
-            <p className="muted">
-                {data.total} scan(s) {filtersActive ? "match your filters" : "total"}
-            </p>
-
-            {error && <p className="error">{error}</p>}
-            {loading && <p className="muted">Loading...</p>}
-
-            {!loading && data.scans.length === 0 && !error && (
-                <p className="muted">No scans found.</p>
+            {error && (
+                <p className="error" style={{ marginTop: 12 }} role="alert">
+                    <AlertCircle size={16} />
+                    <span>{error}</span>
+                </p>
             )}
 
-            {data.scans.length > 0 && (
+            {loading && <TableSkeleton rows={6} />}
+
+            {!loading && data.scans.length === 0 && !error && (
+                <div className="empty-state">
+                    <p className="muted" style={{ margin: 0 }}>
+                        No scans found.
+                    </p>
+                </div>
+            )}
+
+            {!loading && data.scans.length > 0 && (
                 <div className="table-wrap">
                     <table>
                         <thead>
@@ -125,27 +172,31 @@ export default function AdminScans() {
                                 <th>Level</th>
                                 <th>Google</th>
                                 <th>Date</th>
-                                <th></th>
+                                <th style={{ textAlign: "right" }}>Action</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {data.scans.map((s) => (
-                                <tr key={s.id}>
+                            {data.scans.map((s, idx) => (
+                                <tr key={s.id} style={{ "--stagger": idx }}>
                                     <td>{s.user?.email || "(deleted)"}</td>
                                     {/* Plain text on purpose: never make scanned URLs clickable */}
                                     <td className="url-cell" title={s.url}>{s.url}</td>
-                                    <td>{s.riskScore}</td>
+                                    <td className="mono" style={{ fontWeight: 600 }}>{s.riskScore}</td>
                                     <td><RiskBadge level={s.riskLevel} /></td>
-                                    <td>{REPUTATION_LABELS[s.reputationStatus] || "-"}</td>
-                                    <td>{new Date(s.createdAt).toLocaleString()}</td>
+                                    <td className="muted">{REPUTATION_LABELS[s.reputationStatus] || "-"}</td>
+                                    <td className="muted">{new Date(s.createdAt).toLocaleString()}</td>
                                     <td>
-                                        <button
-                                            className="icon-btn"
-                                            onClick={() => removeScan(s)}
-                                            aria-label="Delete scan"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
+                                        <div className="row-actions">
+                                            <button
+                                                type="button"
+                                                className="icon-btn"
+                                                onClick={() => setDeleteTarget(s)}
+                                                aria-label="Delete scan"
+                                                title="Delete scan"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -156,15 +207,42 @@ export default function AdminScans() {
 
             {data.pages > 1 && (
                 <div className="pagination">
-                    <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                        Previous
+                    <button
+                        type="button"
+                        className="secondary btn-sm"
+                        disabled={page <= 1 || loading}
+                        onClick={() => handlePageChange(page - 1)}
+                    >
+                        <ChevronLeft size={15} />
+                        <span>Previous</span>
                     </button>
-                    <span className="muted">Page {page} of {data.pages}</span>
-                    <button disabled={page >= data.pages} onClick={() => setPage(page + 1)}>
-                        Next
+                    <span className="muted small">Page {page} of {data.pages}</span>
+                    <button
+                        type="button"
+                        className="secondary btn-sm"
+                        disabled={page >= data.pages || loading}
+                        onClick={() => handlePageChange(page + 1)}
+                    >
+                        <span>Next</span>
+                        <ChevronRight size={15} />
                     </button>
                 </div>
             )}
+
+            <ConfirmModal
+                open={Boolean(deleteTarget)}
+                title="Delete scan"
+                message={
+                    deleteTarget
+                        ? `Permanently delete the scan record for "${deleteTarget.url}"?`
+                        : ""
+                }
+                confirmLabel="Delete scan"
+                danger
+                loading={deleting}
+                onConfirm={confirmRemoveScan}
+                onCancel={() => setDeleteTarget(null)}
+            />
         </div>
     );
 }

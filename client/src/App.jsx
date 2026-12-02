@@ -8,7 +8,6 @@ import ScanHistory from "./pages/ScanHistory";
 import ScanDetail from "./pages/ScanDetail";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminRoute from "./components/common/AdminRoute";
-
 import Layout from "./components/common/Layout";
 import ProtectedRoute from "./components/common/ProtectedRoute";
 
@@ -28,9 +27,7 @@ export default function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/scanner" element={<Scanner />} />
                 <Route path="/history" element={<ScanHistory />} />
-                <Route path="/history" element={<ScanHistory />} />
-<Route path="/history/:id" element={<ScanDetail />} />
-            </Route>
+                <Route path="/history/:id" element={<ScanDetail />} />
                 <Route
                     path="/admin"
                     element={
@@ -39,8 +36,9 @@ export default function App() {
                         </AdminRoute>
                     }
                 />
+            </Route>
+
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
-        
     );
 }

@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import {
+    AlertCircle,
+    ChevronLeft,
+    ChevronRight,
+    Search,
+    Trash2,
+    Users
+} from "lucide-react";
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import ConfirmModal from "../common/ConfirmModal";
+import { TableSkeleton } from "../common/Skeleton";
 
 export default function AdminUsers() {
     const { user: me } = useAuth();
@@ -16,9 +25,11 @@ export default function AdminUsers() {
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
 
+    const [modalAction, setModalAction] = useState(null);
+    const [actionBusy, setActionBusy] = useState(false);
+
     useEffect(() => {
         let cancelled = false;
-        setLoading(true);
 
         const params = { page, limit: 10 };
         if (search) params.search = search;
@@ -39,61 +50,85 @@ export default function AdminUsers() {
                 if (!cancelled) setLoading(false);
             });
 
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [page, search, refresh]);
 
     const applySearch = (e) => {
         e.preventDefault();
+        setLoading(true);
         setPage(1);
         setSearch(searchInput.trim());
     };
 
     const clearSearch = () => {
         setSearchInput("");
+        setLoading(true);
         setPage(1);
         setSearch("");
     };
 
-    const changeRole = async (u) => {
-        const next = u.role === "admin" ? "user" : "admin";
-
-        if (!window.confirm(`Change ${u.email} to "${next}"?`)) return;
-
-        try {
-            await api.patch(`/admin/users/${u.id}/role`, { role: next });
-            setRefresh((n) => n + 1);
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not change role");
-        }
+    const handlePageChange = (nextPage) => {
+        setLoading(true);
+        setPage(nextPage);
     };
 
-    const removeUser = async (u) => {
-        if (!window.confirm(
-            `Delete ${u.email} and all of their scans? This cannot be undone.`
-        )) return;
+    const executeModalAction = async () => {
+        if (!modalAction) return;
+        setActionBusy(true);
 
         try {
-            await api.delete(`/admin/users/${u.id}`);
+            if (modalAction.type === "role") {
+                const { user, nextRole } = modalAction;
+                await api.patch(`/admin/users/${user.id}/role`, { role: nextRole });
+                setModalAction(null);
+                setLoading(true);
+                setRefresh((n) => n + 1);
+            } else if (modalAction.type === "delete") {
+                const { user } = modalAction;
+                await api.delete(`/admin/users/${user.id}`);
+                setModalAction(null);
+                setLoading(true);
 
-            if (data.users.length === 1 && page > 1) setPage(page - 1);
-            else setRefresh((n) => n + 1);
+                if (data.users.length === 1 && page > 1) setPage(page - 1);
+                else setRefresh((n) => n + 1);
+            }
         } catch (err) {
-            setError(err.response?.data?.message || "Could not delete user");
+            setError(
+                err.response?.data?.message ||
+                    (modalAction.type === "role"
+                        ? "Could not change role"
+                        : "Could not delete user")
+            );
+            setModalAction(null);
+        } finally {
+            setActionBusy(false);
         }
     };
 
     return (
         <div className="card">
-            <h3>Users</h3>
+            <div className="card-head" style={{ marginBottom: 12 }}>
+                <h3 className="card-title">
+                    <Users size={17} style={{ color: "var(--accent-bright)" }} />
+                    Users
+                </h3>
+                <span className="muted small">{data.total} user(s)</span>
+            </div>
 
-            <form className="filter-bar" onSubmit={applySearch}>
-                <input
-                    type="text"
-                    placeholder="Search name or email..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    maxLength={100}
-                />
+            <form className="filter-bar" onSubmit={applySearch} style={{ marginTop: 0 }}>
+                <div className="input-icon-wrap">
+                    <Search size={16} className="input-leading" />
+                    <input
+                        type="text"
+                        placeholder="Search name or email..."
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        maxLength={100}
+                        aria-label="Search users"
+                    />
+                </div>
                 <button type="submit">Search</button>
                 {search && (
                     <button type="button" className="secondary" onClick={clearSearch}>
@@ -102,12 +137,24 @@ export default function AdminUsers() {
                 )}
             </form>
 
-            <p className="muted">{data.total} user(s)</p>
+            {error && (
+                <p className="error" style={{ marginTop: 12 }} role="alert">
+                    <AlertCircle size={16} />
+                    <span>{error}</span>
+                </p>
+            )}
 
-            {error && <p className="error">{error}</p>}
-            {loading && <p className="muted">Loading...</p>}
+            {loading && <TableSkeleton rows={6} />}
 
-            {data.users.length > 0 && (
+            {!loading && data.users.length === 0 && !error && (
+                <div className="empty-state">
+                    <p className="muted" style={{ margin: 0 }}>
+                        No users found.
+                    </p>
+                </div>
+            )}
+
+            {!loading && data.users.length > 0 && (
                 <div className="table-wrap">
                     <table>
                         <thead>
@@ -117,37 +164,59 @@ export default function AdminUsers() {
                                 <th>Role</th>
                                 <th>Scans</th>
                                 <th>Joined</th>
-                                <th></th>
+                                <th style={{ textAlign: "right" }}>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {data.users.map((u) => {
+                            {data.users.map((u, idx) => {
                                 const isMe = u.id === me.id;
 
                                 return (
-                                    <tr key={u.id}>
-                                        <td>{u.name}{isMe && " (you)"}</td>
-                                        <td>{u.email}</td>
+                                    <tr key={u.id} style={{ "--stagger": idx }}>
+                                        <td>
+                                            <span style={{ fontWeight: 500 }}>{u.name}</span>
+                                            {isMe && (
+                                                <span className="muted small" style={{ marginLeft: 6 }}>
+                                                    (you)
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="muted">{u.email}</td>
                                         <td>
                                             <span className={`role-badge role-${u.role}`}>
                                                 {u.role}
                                             </span>
                                         </td>
-                                        <td>{u.scanCount}</td>
-                                        <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                                        <td className="mono">{u.scanCount}</td>
+                                        <td className="muted">
+                                            {new Date(u.createdAt).toLocaleDateString()}
+                                        </td>
                                         <td>
                                             <div className="row-actions">
                                                 <button
+                                                    type="button"
                                                     className="secondary btn-sm"
                                                     disabled={isMe}
-                                                    onClick={() => changeRole(u)}
+                                                    onClick={() =>
+                                                        setModalAction({
+                                                            type: "role",
+                                                            user: u,
+                                                            nextRole: u.role === "admin" ? "user" : "admin"
+                                                        })
+                                                    }
                                                 >
                                                     {u.role === "admin" ? "Remove admin" : "Make admin"}
                                                 </button>
                                                 <button
+                                                    type="button"
                                                     className="icon-btn"
                                                     disabled={isMe || u.role === "admin"}
-                                                    onClick={() => removeUser(u)}
+                                                    onClick={() =>
+                                                        setModalAction({
+                                                            type: "delete",
+                                                            user: u
+                                                        })
+                                                    }
                                                     aria-label={`Delete ${u.email}`}
                                                     title={
                                                         u.role === "admin"
@@ -169,15 +238,50 @@ export default function AdminUsers() {
 
             {data.pages > 1 && (
                 <div className="pagination">
-                    <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                        Previous
+                    <button
+                        type="button"
+                        className="secondary btn-sm"
+                        disabled={page <= 1 || loading}
+                        onClick={() => handlePageChange(page - 1)}
+                    >
+                        <ChevronLeft size={15} />
+                        <span>Previous</span>
                     </button>
-                    <span className="muted">Page {page} of {data.pages}</span>
-                    <button disabled={page >= data.pages} onClick={() => setPage(page + 1)}>
-                        Next
+                    <span className="muted small">Page {page} of {data.pages}</span>
+                    <button
+                        type="button"
+                        className="secondary btn-sm"
+                        disabled={page >= data.pages || loading}
+                        onClick={() => handlePageChange(page + 1)}
+                    >
+                        <span>Next</span>
+                        <ChevronRight size={15} />
                     </button>
                 </div>
             )}
+
+            <ConfirmModal
+                open={Boolean(modalAction)}
+                title={
+                    modalAction?.type === "delete"
+                        ? "Delete user"
+                        : "Change user role"
+                }
+                message={
+                    modalAction?.type === "delete"
+                        ? `Delete ${modalAction.user.email} and all of their scans? This cannot be undone.`
+                        : modalAction?.type === "role"
+                            ? `Change ${modalAction.user.email} to "${modalAction.nextRole}"?`
+                            : ""
+                }
+                confirmLabel={
+                    modalAction?.type === "delete" ? "Delete user" : "Confirm change"
+                }
+                danger={modalAction?.type === "delete"}
+                loading={actionBusy}
+                onConfirm={executeModalAction}
+                onCancel={() => setModalAction(null)}
+            />
         </div>
     );
 }
