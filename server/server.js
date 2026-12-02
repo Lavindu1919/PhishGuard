@@ -37,8 +37,13 @@ app.use(helmet({
     }
 }));
 
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
 app.use(cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true
 }));
 
@@ -55,6 +60,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.join(__dirname, "..", "client", "dist");
 
 if (fs.existsSync(clientDist)) {
+    app.use("/PhishGuard", express.static(clientDist));
     app.use(express.static(clientDist));
 
     // Any other GET (e.g. /dashboard on refresh) gets index.html so React Router can handle it
@@ -76,7 +82,6 @@ app.use("/api", apiLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/scans", scanRoutes);
-app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/admin", adminRoutes);
 
