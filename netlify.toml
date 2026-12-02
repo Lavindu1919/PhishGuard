@@ -2,3 +2,9 @@
   base = "client"
   command = "npm run build -- --base=/"
   publish = "dist"
+
+# React Router: serve index.html for every route (fixes 404 on refresh)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
