@@ -20,4 +20,16 @@ export function validateEnv() {
         problems.forEach((p) => console.error(`- ${p}`));
         process.exit(1);
     }
+
+    if (process.env.NODE_ENV === "production") {
+        const missingResetVars = ["BREVO_API_KEY", "EMAIL_FROM", "APP_URL"].filter(
+            (key) => !process.env[key]?.trim()
+        );
+
+        if (missingResetVars.length > 0) {
+            console.warn(
+                `Password reset warning: missing ${missingResetVars.join(", ")} in production.`
+            );
+        }
+    }
 }

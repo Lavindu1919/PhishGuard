@@ -2,9 +2,11 @@ import { RESET_TOKEN_MINUTES } from "../utils/resetToken.js";
 
 // Sends through Brevo's HTTPS API (many free hosts block SMTP ports)
 export const sendPasswordResetEmail = async (to, link) => {
-    const { BREVO_API_KEY, EMAIL_FROM, NODE_ENV } = process.env;
+    const apiKey = process.env.BREVO_API_KEY?.trim();
+    const emailFrom = process.env.EMAIL_FROM?.trim();
+    const { NODE_ENV } = process.env;
 
-    if (!BREVO_API_KEY || !EMAIL_FROM) {
+    if (!apiKey || !emailFrom) {
         // Local development: show the link in the terminal instead.
         // Never in production, because logs must not hold working reset links.
         if (NODE_ENV !== "production") {
@@ -18,11 +20,11 @@ export const sendPasswordResetEmail = async (to, link) => {
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
-            "api-key": BREVO_API_KEY,
+            "api-key": apiKey,
             "content-type": "application/json"
         },
         body: JSON.stringify({
-            sender: { name: "PhishGuard", email: EMAIL_FROM },
+            sender: { name: "PhishGuard", email: emailFrom },
             to: [{ email: to }],
             subject: "Reset your PhishGuard password",
             textContent: [
@@ -38,6 +40,8 @@ export const sendPasswordResetEmail = async (to, link) => {
     });
 
     if (!response.ok) {
-        throw new Error(`Email service responded with status ${response.status}`);
+        const errorBody = await response.text().catch(() => "");
+        const details = errorBody ? `: ${errorBody.slice(0, 300)}` : "";
+        throw new Error(`Email service responded with status ${response.status}${details}`);
     }
 };
