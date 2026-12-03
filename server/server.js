@@ -4,18 +4,18 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import rateLimit from "express-rate-limit";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import scanRoutes from "./routes/scanRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { validateEnv } from "./utils/env.js";
-import adminRoutes from "./routes/adminRoutes.js";
 
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 validateEnv();
 
 const app = express();
@@ -41,6 +41,11 @@ const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
     .split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
+
+// In local development, also allow the frontend on any localhost port
+if (process.env.NODE_ENV !== "production") {
+    allowedOrigins.push(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+}
 
 app.use(cors({
     origin: allowedOrigins,
