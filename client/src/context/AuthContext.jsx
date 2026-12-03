@@ -30,8 +30,18 @@ export function AuthProvider({ children }) {
         setUser(null);
     };
 
+    const updateProfile = async (name) => {
+        const res = await api.patch("/auth/profile", { name });
+        setUser(res.data.user);
+    };
+
+    // Used after a password reset, which ends every existing session
+    const clearSession = () => setUser(null);
+
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+        <AuthContext.Provider
+            value={{ user, loading, login, register, logout, updateProfile, clearSession }}
+        >
             {children}
         </AuthContext.Provider>
     );

@@ -70,7 +70,7 @@ export default function Navbar() {
                 </nav>
 
                 <div className="nav-user nav-user-desktop">
-                    <div className="user-pill">
+                    <NavLink to="/profile" className="user-pill" title="Your profile">
                         <span className="avatar" aria-hidden="true">
                             {initials}
                         </span>
@@ -80,7 +80,7 @@ export default function Navbar() {
                                 Admin
                             </span>
                         )}
-                    </div>
+                    </NavLink>
                     <button
                         type="button"
                         className="secondary btn-sm"
@@ -118,10 +118,10 @@ export default function Navbar() {
                         </NavLink>
                     ))}
                     <div className="mobile-drawer-footer">
-                        <div className="user-pill">
+                        <NavLink to="/profile" className="user-pill" onClick={() => setMenuOpen(false)}>
                             <span className="avatar">{initials}</span>
                             <span className="user-name">{user?.name}</span>
-                        </div>
+                        </NavLink>
                         <button type="button" className="secondary btn-sm" onClick={handleLogout}>
                             <LogOut size={14} />
                             <span>Logout</span>

@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import { isTokenCurrent } from "../utils/authToken.js";
 
 const protect = async (req, res, next) => {
     try {
@@ -26,6 +27,12 @@ const protect = async (req, res, next) => {
         if (!user) {
             return res.status(401).json({
                 message: "User account not found"
+            });
+        }
+
+        if (!isTokenCurrent(decoded, user)) {
+            return res.status(401).json({
+                message: "Your session has ended. Please log in again."
             });
         }
 

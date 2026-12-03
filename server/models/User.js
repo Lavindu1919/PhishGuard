@@ -25,10 +25,27 @@ const userSchema = new mongoose.Schema(
             minlength: 8,
             select: false
         },
-                role: {
+        role: {
             type: String,
             enum: ["user", "admin"],
             default: "user"
+        },
+
+        // Raised on every password change, which signs out older sessions
+        tokenVersion: {
+            type: Number,
+            default: 0
+        },
+
+        // Only the hash of a reset token is stored, never the token itself
+        resetTokenHash: {
+            type: String,
+            select: false
+        },
+
+        resetTokenExpires: {
+            type: Date,
+            select: false
         }
     },
     {
