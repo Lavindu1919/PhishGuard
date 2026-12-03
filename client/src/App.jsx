@@ -2,6 +2,9 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import Profile from "./pages/Profile";
 import Dashboard from "./pages/Dashboard";
 import Scanner from "./pages/Scanner";
 import ScanHistory from "./pages/ScanHistory";
@@ -16,6 +19,8 @@ export default function App() {
         <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route
                 element={
@@ -28,6 +33,7 @@ export default function App() {
                 <Route path="/scanner" element={<Scanner />} />
                 <Route path="/history" element={<ScanHistory />} />
                 <Route path="/history/:id" element={<ScanDetail />} />
+                <Route path="/profile" element={<Profile />} />
                 <Route
                     path="/admin"
                     element={

@@ -1,17 +1,16 @@
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { cookieOptions, clearCookieOptions } from "../utils/cookies.js";
+import { clearCookieOptions } from "../utils/cookies.js";
+import { sendToken } from "../utils/authToken.js";
+import { passwordSchema } from "../utils/passwordSchema.js";
+import { publicUser } from "../utils/publicUser.js";
 import User from "../models/User.js";
 
 // Validate registration data
 const registerSchema = z.object({
     name: z.string().trim().min(2).max(50),
     email: z.string().trim().email().max(254),
-    password: z
-        .string()
-        .min(8)
-        .refine((p) => Buffer.byteLength(p) <= 72, "Password is too long")
+    password: passwordSchema
 });
 
 // Validate login data
@@ -19,21 +18,6 @@ const loginSchema = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(1).max(72)
 });
-
-// Generate JWT and store it in a cookie
-const sendToken = (userId, res) => {
-    if (!process.env.JWT_SECRET) {
-        throw new Error("JWT_SECRET is not configured");
-    }
-
-    const token = jwt.sign(
-        { userId: userId.toString() },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" }
-    );
-
-    res.cookie("phishguard_token", token, cookieOptions);
-};
 
 // Register a new user
 export const registerUser = async (req, res) => {
@@ -69,16 +53,11 @@ export const registerUser = async (req, res) => {
         });
 
         // Create authentication cookie
-        sendToken(user._id, res);
+        sendToken(user, res);
 
         return res.status(201).json({
             message: "Registration successful",
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }
+            user: publicUser(user)
         });
 
     } catch (error) {
@@ -127,16 +106,11 @@ export const loginUser = async (req, res) => {
         }
 
         // Create authentication cookie
-        sendToken(user._id, res);
+        sendToken(user, res);
 
         return res.status(200).json({
             message: "Login successful",
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }
+            user: publicUser(user)
         });
 
     } catch (error) {
@@ -160,11 +134,6 @@ export const logoutUser = (req, res) => {
 // Get currently authenticated user
 export const getCurrentUser = async (req, res) => {
     return res.status(200).json({
-        user: {
-            id: req.user._id,
-            name: req.user.name,
-            email: req.user.email,
-            role: req.user.role
-        }
+        user: publicUser(req.user)
     });
 };

@@ -105,6 +105,10 @@ export default function Login() {
                         </div>
                     </div>
 
+                    <p className="small" style={{ margin: 0, textAlign: "right" }}>
+                        <Link to="/forgot-password">Forgot password?</Link>
+                    </p>
+
                     <button type="submit" className="btn-shine" disabled={submitting}>
                         {submitting ? (
                             <>
